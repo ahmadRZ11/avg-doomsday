@@ -20,13 +20,15 @@ src/
   assets/images/       optimized artwork (2560px max, statically imported → automatic blur placeholders)
   components/
     providers/         SmoothScrollProvider — Lenis driven by GSAP's ticker, scrollTo/lock API, MotionConfig
-    layout/            Navbar, Footer, ToneBackdrop (black ↔ green page tint), IntroCurtain (CSS-only)
+    layout/            Navbar, Footer, ToneBackdrop (black ↔ green page tint), IntroLoader (startup loader)
     sections/          Hero, Story, Interlude (pinned), Characters + CharacterCard, Visions, Multiverse, Finale, Countdown
     three/             DoctorDoomScene (Canvas, model, lights, scroll director), DoomStage (fixed, clipped
-                       layer + dynamic import), doom-config (every pose/camera/light value), loader, status store
-    ui/                CinematicButton, ScrollLink, TitleText, Particles (canvas), Fog/Grain, Sigil, Emblem
+                       layer, deferred start), model-loader (GLB download with byte progress), doom-config
+                       (every pose/camera/light value), summoning loader, status store
+    ui/                CinematicButton, ScrollLink, TitleText, SoundToggle, Particles (canvas), Fog/Grain, Sigil
   data/characters.ts   character copy, dossiers and portrait assignments
-  lib/                 gsap registration, site constants (nav, release date), utils
+  lib/                 gsap registration, site constants (nav, release date), intro + sound stores, utils
+scripts/               optimize-model-mobile.mjs (phone-weight GLB)
 ```
 
 ## Customising
@@ -88,11 +90,21 @@ sections, so it doesn't drift back to template defaults:
 
 ## 3D Doctor Doom
 
-- **Model files**: the original (44 MB) stays at `src/assets/victor_von_doom.glb`. The site loads an
-  optimised copy at `public/models/doctor-doom.glb` (5.4 MB): duplicate textures removed, WebP textures
-  at 2048px max, meshopt-compressed geometry, no mesh simplification. Re-create it with
-  `npm run optimize:model`. To swap models, replace that file or change `DOOM_MODEL_URL` in
-  `src/components/three/doom-config.ts`.
+- **Model files**: the original (44 MB) stays at `src/assets/victor_von_doom.glb`. The site loads one of
+  two optimised copies, both with meshopt-compressed geometry and no mesh simplification:
+  - `public/models/doctor-doom.glb` (5.3 MB) for desktop: WebP textures at 2048px max.
+  - `public/models/doctor-doom-mobile.glb` (3.2 MB) for phones and touch tablets: 1024px textures and no
+    clearcoat or specular layers, so 15 textures instead of 22, about half the GPU memory, and the
+    cheaper standard shader.
+
+  Re-create both with `npm run optimize:model`. To swap models, replace the files or change
+  `DOOM_MODEL_URL` / `DOOM_MODEL_URL_MOBILE` in `src/components/three/doom-config.ts`.
+- **Loading**: nothing 3D loads at startup. The startup loader (`IntroLoader`) waits for the page, fonts
+  and hero image, then lifts. About 1.4s later, once the browser is idle and a section featuring him is
+  within a screen of view, `DoomStage` loads the three.js chunk and downloads the model with real byte
+  progress (`model-loader.ts`, shown in the "Summoning Doom" loader). Shaders compile with
+  `compileAsync` before he fades in. Until then the hero shows its painted poster frame. Pixel ratio is
+  capped at 1.75 on desktop and 1.5 on phones.
 - **What the model is**: a Mixamo-rigged skinned mesh (131 joints, ~95k triangles) with **no animation
   clips**. It stands in a fixed pose and faces +Z. On load it is measured from its real geometry,
   scaled to 2 units tall, set with feet on the floor and centred. Head, chest and hip heights come from
@@ -120,8 +132,11 @@ sections, so it doesn't drift back to template defaults:
 ## Motion & accessibility
 
 All GSAP work runs inside `gsap.matchMedia("(prefers-reduced-motion: no-preference)")`; Lenis is
-skipped, Framer Motion follows the user setting, CSS animations are neutralised, and every section
-renders in its final, readable state when motion is reduced.
+skipped, Framer Motion follows the user setting, CSS animations are neutralised, the startup loader is
+skipped, and every section renders in its final, readable state when motion is reduced.
+
+Sound (`src/lib/sound.ts`) never plays before the visitor clicks, taps or presses a key; the first such
+gesture unlocks it. The mute toggle sits beside the countdown, and the choice is remembered. Open dossiers close on Esc or a tap outside the card.
 
 ## Disclaimer
 

@@ -8,6 +8,8 @@
 
 /** Optimised copy of src/assets/victor_von_doom.glb (see `npm run optimize:model`). */
 export const DOOM_MODEL_URL = "/models/doctor-doom.glb";
+/** Phone weight: 1024px textures, no clearcoat/specular layers (scripts/optimize-model-mobile.mjs). */
+export const DOOM_MODEL_URL_MOBILE = "/models/doctor-doom-mobile.glb";
 
 export const MODEL_HEIGHT = 2;
 

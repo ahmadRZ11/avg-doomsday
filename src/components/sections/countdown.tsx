@@ -1,9 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Volume2, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SoundToggle } from "@/components/ui/sound-toggle";
 import { TitleText } from "@/components/ui/title-text";
+import { sound } from "@/lib/sound";
 import { RELEASE_DATE_ISO, RELEASE_LABEL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -17,63 +18,6 @@ const getSnapshot = () => Math.floor(Date.now() / 1000);
 const getServerSnapshot = () => null;
 
 const pad = (n: number) => String(n).padStart(2, "0");
-
-/**
- * A mechanical clock tick, synthesised with Web Audio (no audio file): a short filtered noise
- * burst for the click plus a falling sine for the body. Alternate calls are pitched lower, so the
- * pair reads as "tick, tock". The context is created on the user's click, as browsers require.
- */
-function createTicker() {
-  const ctx = new AudioContext();
-  const length = Math.floor(ctx.sampleRate * 0.03);
-  const noise = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = noise.getChannelData(0);
-  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4;
-
-  return {
-    /** Call inside a user gesture. Resolves true once the browser lets audio play. */
-    unlock() {
-      // A silent one-sample blip played inside the gesture: iOS Safari needs it to unmute Web Audio.
-      const blip = ctx.createBufferSource();
-      blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-      blip.connect(ctx.destination);
-      blip.start();
-      return ctx.resume().then(
-        () => ctx.state === "running",
-        () => false,
-      );
-    },
-    tick(tock: boolean) {
-      if (ctx.state !== "running") return;
-      const t = ctx.currentTime;
-
-      const click = ctx.createBufferSource();
-      click.buffer = noise;
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.value = tock ? 2400 : 3300;
-      band.Q.value = 5;
-      const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(0.5, t);
-      clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-      click.connect(band).connect(clickGain).connect(ctx.destination);
-      click.start(t);
-
-      const body = ctx.createOscillator();
-      body.frequency.setValueAtTime(tock ? 900 : 1250, t);
-      body.frequency.exponentialRampToValueAtTime(320, t + 0.035);
-      const bodyGain = ctx.createGain();
-      bodyGain.gain.setValueAtTime(0.12, t);
-      bodyGain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-      body.connect(bodyGain).connect(ctx.destination);
-      body.start(t);
-      body.stop(t + 0.05);
-    },
-    close() {
-      void ctx.close();
-    },
-  };
-}
 
 /** One digit slot: fixed at the widest digit (0.36em) plus rim, so numbers never jitter; rolls on change. */
 function Digit({ char, reduced }: { char: string; reduced: boolean }) {
@@ -112,18 +56,13 @@ function Colon({ lit }: { lit: boolean }) {
 /**
  * Live release countdown: days, hours, minutes and seconds in cast steel, ticking every second.
  * Digits roll as they change, the colons pulse, and a fuse burns down across each minute.
- * Sound is on by default and ticks while the timer is visible. Browsers block audio until the visitor's
- * first click, tap or key press, so it starts then; the button mutes it.
+ * It ticks audibly while on screen once the visitor has interacted (see lib/sound); the toggle here and
+ * in the header mute it.
  */
 export function Countdown({ className }: { className?: string }) {
   const now = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const reduced = useReducedMotion() ?? false;
   const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const ticker = useRef<ReturnType<typeof createTicker> | null>(null);
-  // Sound is on by default; it can only actually play once the browser has seen a user gesture.
-  const [sound, setSound] = useState(true);
-  const [unlocked, setUnlocked] = useState(false);
   const [visible, setVisible] = useState(false);
 
   const target = Math.floor(new Date(RELEASE_DATE_ISO).getTime() / 1000);
@@ -138,48 +77,11 @@ export function Countdown({ className }: { className?: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const unlockAudio = useCallback(() => {
-    ticker.current ??= createTicker();
-    void ticker.current.unlock().then((ok) => ok && setUnlocked(true));
-  }, []);
-
-  // Browsers block audio until the visitor clicks, taps or presses a key (scrolling doesn't count),
-  // so the first such gesture anywhere on the page unlocks the ticking.
+  // One tick per second while the timer is on screen (the sound store checks on/off and unlock).
   useEffect(() => {
-    if (unlocked) return;
-    const events = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
-    const onGesture = (event: Event) => {
-      // The sound button handles its own clicks, so a first click on it doesn't also mute.
-      if (button.current?.contains(event.target as Node)) return;
-      unlockAudio();
-    };
-    events.forEach((name) => window.addEventListener(name, onGesture, { capture: true, passive: true }));
-    return () => events.forEach((name) => window.removeEventListener(name, onGesture, { capture: true }));
-  }, [unlocked, unlockAudio]);
-
-  // One tick per second while sound is on and the timer is visible.
-  useEffect(() => {
-    if (!sound || !unlocked || !visible || remaining === null || remaining === 0) return;
-    ticker.current?.tick(remaining % 2 === 0);
-  }, [remaining, sound, unlocked, visible]);
-
-  useEffect(
-    () => () => {
-      ticker.current?.close();
-      ticker.current = null;
-    },
-    [],
-  );
-
-  const onSoundClick = () => {
-    if (!unlocked) {
-      setSound(true);
-      unlockAudio();
-      return;
-    }
-    setSound((value) => !value);
-  };
-  const playing = sound && unlocked;
+    if (!visible || remaining === null || remaining === 0) return;
+    sound.tick(remaining % 2 === 0);
+  }, [remaining, visible]);
 
   if (remaining === 0) {
     return (
@@ -255,20 +157,7 @@ export function Countdown({ className }: { className?: string }) {
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
         <p className="text-lg text-mist/85">In cinemas {RELEASE_LABEL}.</p>
-        <button
-          type="button"
-          ref={button}
-          onClick={onSoundClick}
-          aria-pressed={playing}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-jade-bright transition-colors hover:text-mist"
-        >
-          {playing ? (
-            <Volume2 size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden />
-          ) : (
-            <VolumeX size={16} strokeWidth={2} absoluteStrokeWidth aria-hidden />
-          )}
-          {playing ? "Sound on" : sound ? "Tap for sound" : "Sound off"}
-        </button>
+        <SoundToggle />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Sigil } from "@/components/ui/sigil";
 import type { Character } from "@/data/characters";
 import { cn } from "@/lib/utils";
@@ -20,12 +20,34 @@ type CharacterCardProps = {
  */
 export function CharacterCard({ character, className, sizes }: CharacterCardProps) {
   const [open, setOpen] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const uid = useId();
   const nameId = `${uid}-name`;
   const detailsId = `${uid}-details`;
 
+  // An open dossier closes on Esc (focus returns to its button) or a tap anywhere outside it.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      if (card.current?.contains(document.activeElement)) toggle.current?.focus();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" && !card.current?.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+
   return (
     <article
+      ref={card}
       data-open={open}
       aria-labelledby={nameId}
       onPointerEnter={(event) => {
@@ -99,6 +121,7 @@ export function CharacterCard({ character, className, sizes }: CharacterCardProp
         </div>
 
         <button
+          ref={toggle}
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}

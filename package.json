@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "optimize:model": "gltf-transform optimize src/assets/victor_von_doom.glb public/models/doctor-doom.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify false"
+    "optimize:model": "gltf-transform optimize src/assets/victor_von_doom.glb public/models/doctor-doom.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify false && node scripts/optimize-model-mobile.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -24,6 +24,9 @@
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -31,6 +34,8 @@
     "@types/three": "^0.187.0",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

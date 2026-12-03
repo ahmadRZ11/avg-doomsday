@@ -1,5 +1,5 @@
 import { Footer } from "@/components/layout/footer";
-import { IntroCurtain } from "@/components/layout/intro-curtain";
+import { IntroLoader } from "@/components/layout/intro-loader";
 import { Navbar } from "@/components/layout/navbar";
 import { ToneBackdrop } from "@/components/layout/tone-backdrop";
 import { SmoothScrollProvider } from "@/components/providers/smooth-scroll";
@@ -23,7 +23,11 @@ export default function Home() {
       >
         Skip to content
       </a>
-      <IntroCurtain />
+      {/* Without JavaScript: skip the loader and show the hero copy that would otherwise rise in */}
+      <noscript>
+        <style>{".intro-loader{display:none}.hero-rise{opacity:1!important;transform:none!important}"}</style>
+      </noscript>
+      <IntroLoader />
       <Navbar />
       <main>
         <Hero />

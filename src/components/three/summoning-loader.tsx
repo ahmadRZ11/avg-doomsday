@@ -1,8 +1,9 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Minimal in-place loader shown where the figure will appear. It never covers the
- * page — the hero text and buttons stay usable while the model streams in.
+ * Small in-place loader where the 3D figure will appear, over the hero's painted poster frame.
+ * It never covers the page: the hero copy and buttons stay usable while the model streams in.
+ * `progress` is a real percentage (model bytes, then shader compile and GPU upload).
  */
 export function SummoningLoader({ progress, done = false }: { progress?: number; done?: boolean }) {
   const pct = progress === undefined ? null : Math.round(progress);
@@ -24,13 +25,14 @@ export function SummoningLoader({ progress, done = false }: { progress?: number;
           <span className="summon-sweep absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-transparent via-jade-bright to-transparent" />
         ) : (
           <span
-            className="absolute inset-y-0 left-0 bg-linear-to-r from-jade/40 to-jade-bright transition-[width] duration-500 ease-out"
-            style={{ width: `${Math.max(4, pct)}%` }}
+            className="absolute inset-0 origin-left bg-linear-to-r from-jade/40 to-jade-bright transition-transform duration-500 ease-out"
+            style={{ transform: `scaleX(${Math.max(0.04, pct / 100)})` }}
           />
         )}
       </div>
-      <p className="text-sm tabular-nums text-gunmetal">
-        {pct === null ? "Loading the 3D model" : `${pct}%`}
+      <p className="flex w-full justify-between text-sm text-gunmetal">
+        <span>3D model</span>
+        <span className="tabular-nums text-mist/80">{pct === null ? "" : `${pct}%`}</span>
       </p>
     </div>
   );

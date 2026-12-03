@@ -273,12 +273,15 @@ export function Multiverse() {
                   <span className="text-metal">%</span>
                 </span>
               </div>
-              <div className="mt-3 h-[3px] w-full bg-mist/10">
+              <div className="mt-3 h-0.75 w-full bg-mist/10">
                 <div
                   data-integrity-bar
-                  className="h-full origin-left bg-linear-to-r from-jade to-jade-bright shadow-[0_0_12px_rgba(0,168,107,0.8)]"
+                  className="relative h-full origin-left overflow-hidden bg-linear-to-r from-jade to-jade-bright shadow-[0_0_12px_rgba(0,168,107,0.8)]"
                   style={{ transform: "scaleX(0.03)" }}
-                />
+                >
+                  {/* A glint that keeps running along whatever is left of the bar */}
+                  <span aria-hidden className="integrity-glint absolute inset-y-0 left-0 w-1/4 bg-linear-to-r from-transparent via-white/70 to-transparent" />
+                </div>
               </div>
               <p className="eyebrow mt-3">Critical. Collapse is close.</p>
             </div>
@@ -290,8 +293,13 @@ export function Multiverse() {
 
           <div data-realities className="order-3 w-full max-w-sm lg:ml-auto">
             <p className="eyebrow">Realities being watched</p>
-            <ul className="mt-4 divide-y divide-mist/10 border-y border-mist/10">
-              {REALITIES.map((reality) => (
+            <ul className="relative mt-4 divide-y divide-mist/10 overflow-hidden border-y border-mist/10">
+              {/* A slow scan passes down the watch list */}
+              <span
+                aria-hidden
+                className="reality-scan pointer-events-none absolute inset-x-0 top-0 h-10 bg-linear-to-b from-transparent via-jade/10 to-transparent"
+              />
+              {REALITIES.map((reality, index) => (
                 <li
                   key={reality.id}
                   data-reality
@@ -312,8 +320,9 @@ export function Multiverse() {
                   <span
                     className={cn(
                       "text-right text-sm",
-                      reality.lost ? "text-gunmetal/70" : "text-jade-bright",
+                      reality.lost ? "signal-flicker text-gunmetal/70" : "text-jade-bright",
                     )}
+                    style={reality.lost ? { animationDelay: `${(index % 3) * 1.7}s` } : undefined}
                   >
                     {reality.status}
                   </span>

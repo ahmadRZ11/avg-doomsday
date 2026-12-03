@@ -1,10 +1,11 @@
 "use client";
 
-import { Environment, Lightformer, Sparkles, useGLTF, useProgress } from "@react-three/drei";
+import { Environment, Lightformer, Sparkles, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Component,
   Suspense,
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -32,7 +33,6 @@ import {
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import {
   BREAKPOINTS,
-  DOOM_MODEL_URL,
   IDLE,
   LIGHTING,
   MODEL_HEIGHT,
@@ -44,11 +44,8 @@ import {
   type ScenePose,
   type Vec3,
 } from "./doom-config";
+import { loadDoomModel } from "./model-loader";
 import { stageFrame, stageStatus, stageVisibility } from "./stage-status";
-import { SummoningLoader } from "./summoning-loader";
-
-// Start downloading as soon as this (client-only) chunk is evaluated.
-useGLTF.preload(DOOM_MODEL_URL);
 
 /* ------------------------------------------------------------------ */
 /*  Model measurement                                                  */
@@ -260,7 +257,8 @@ type FigureProps = {
 };
 
 function DoomFigure({ intro, onReady }: FigureProps) {
-  const { scene } = useGLTF(DOOM_MODEL_URL);
+  // DoomStage started this download (with progress); suspend until it lands, then parse it.
+  const { scene } = useGLTF(use(loadDoomModel()));
   const rig = useMemo(() => measureRig(scene), [scene]);
   const pose = useMemo(() => flatten(SCENES.desktop.hero, rig), [rig]);
 
@@ -273,6 +271,9 @@ function DoomFigure({ intro, onReady }: FigureProps) {
   const pointer = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const motion = useRef({ ok: true });
   const setFrameloop = useThree((s) => s.setFrameloop);
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const root = useThree((s) => s.scene);
 
   useScrollDirector(rig, pose);
 
@@ -280,10 +281,20 @@ function DoomFigure({ intro, onReady }: FigureProps) {
     prepareMaterials(scene);
   }, [scene]);
 
+  // Compile every shader before he is shown. compileAsync uses the parallel-compile extension where
+  // available, so the first visible frame doesn't stall on shader compilation.
   useEffect(() => {
-    onReady();
-    return () => disposeScene(scene);
-  }, [scene, onReady]);
+    let alive = true;
+    gl.compileAsync(root, camera)
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) onReady();
+      });
+    return () => {
+      alive = false;
+      disposeScene(scene);
+    };
+  }, [gl, root, camera, scene, onReady]);
 
   // Pause rendering entirely while the stage is scrolled out of view.
   useEffect(() => {
@@ -396,11 +407,6 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-function Loader({ done }: { done: boolean }) {
-  const { progress } = useProgress();
-  return <SummoningLoader progress={progress} done={done} />;
-}
-
 /**
  * Client-only WebGL stage (import with `next/dynamic`, `ssr: false`). Fills its parent, which
  * DoomStage keeps fixed behind the page copy and clipped to the sections that feature him.
@@ -417,7 +423,8 @@ export default function DoctorDoomScene() {
     stageStatus.set("ready");
   }, []);
 
-  // Entrance: fade the canvas in and raise him out of the dark, in step with the hero copy.
+  // Entrance: fade the canvas in over the poster frame and raise him out of the dark. The scene only
+  // mounts after the startup loader has lifted, so he can rise as soon as he is ready.
   useGSAP(
     () => {
       if (!ready) return;
@@ -426,20 +433,20 @@ export default function DoctorDoomScene() {
         gsap.to(fadeRef.current, { opacity: 1, duration: 0.4 });
         return;
       }
-      const delay = Math.max(0, 1.5 - performance.now() / 1000);
-      gsap.to(fadeRef.current, { opacity: 1, duration: 2.2, delay, ease: "power2.out" });
-      gsap.to(intro.current, { v: 1, duration: 3.2, delay, ease: "power3.out" });
+      gsap.to(fadeRef.current, { opacity: 1, duration: 2.2, delay: 0.1, ease: "power2.out" });
+      gsap.to(intro.current, { v: 1, duration: 3.2, delay: 0.1, ease: "power3.out" });
     },
     { dependencies: [ready, motionOk] },
   );
 
   return (
     <>
-      <Loader done={ready} />
       <div ref={fadeRef} className="absolute inset-0 opacity-0">
         <SceneBoundary>
           <Canvas
-            dpr={[1, compact ? 1.5 : 2]}
+            // Pixel-ratio cap: the figure sits under grades and fog, so extra pixels buy little.
+            // Phones keep 1.5 because they render without MSAA; the lighter phone model pays for it.
+            dpr={[1, compact ? 1.5 : 1.75]}
             gl={{ antialias: !compact, alpha: true, powerPreference: "high-performance" }}
             camera={{ fov: 30, near: 0.1, far: 60, position: [0, 1.2, 7] }}
             style={{ pointerEvents: "none" }}

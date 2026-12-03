@@ -98,7 +98,7 @@ export function Navbar() {
             <Image
               src={logo}
               alt=""
-              priority
+              loading="eager"
               sizes="(min-width: 1024px) 141px, (min-width: 640px) 121px, 101px"
               className="h-10 w-auto drop-shadow-[0_0_10px_rgba(0,168,107,0.25)] transition-[filter,transform] duration-500 ease-cinematic group-hover:scale-[1.04] group-hover:drop-shadow-[0_0_14px_rgba(57,255,140,0.45)] sm:h-12 lg:h-14"
             />

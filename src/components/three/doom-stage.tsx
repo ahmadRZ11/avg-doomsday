@@ -1,15 +1,36 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { intro, useIntroDone } from "@/lib/intro";
+import { loadDoomModel, useModelProgress } from "./model-loader";
 import { detectWebGL, stageFrame, stageStatus, stageVisibility, useStageStatus } from "./stage-status";
 import { SummoningLoader } from "./summoning-loader";
 
-const DoctorDoomScene = dynamic(() => import("./DoctorDoomScene"), {
-  ssr: false,
-  loading: () => <SummoningLoader />,
-});
+const DoctorDoomScene = dynamic(() => import("./DoctorDoomScene"), { ssr: false, loading: () => null });
+
+/** Sections that feature the figure; the model loads only when one is within a screen of view. */
+const FIGURE_SECTIONS = ["top", "reveal", "doomsday"];
+
+/** How long after the loader lifts the 3D may start: the hero copy has risen by then. */
+const AFTER_INTRO_MS = 1400;
+
+/** Waits AFTER_INTRO_MS, then for an idle moment (requestIdleCallback; Safari lacks it). */
+function afterEntrance(callback: () => void) {
+  let idle = 0;
+  const timer = setTimeout(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      idle = window.requestIdleCallback(callback, { timeout: 2500 });
+    } else {
+      callback();
+    }
+  }, AFTER_INTRO_MS);
+  return () => {
+    clearTimeout(timer);
+    if (idle) window.cancelIdleCallback(idle);
+  };
+}
 
 /**
  * Sections the 3D figure appears in. The hero and reveal chapter form one continuous window
@@ -30,11 +51,46 @@ const WINDOWS = [
  */
 export function DoomStage() {
   const status = useStageStatus();
+  const introDone = useIntroDone();
+  const download = useModelProgress();
+  const [armed, setArmed] = useState(false);
   const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (stageStatus.get() === "pending") stageStatus.set(detectWebGL() ? "loading" : "unsupported");
   }, []);
+
+  // Defer the 3D (three.js chunk, model download, GPU upload) until the startup loader has lifted,
+  // the browser is idle and a section featuring him is near, so first paint and the hero entrance
+  // never compete with it. Until then the hero shows its painted poster frame.
+  useEffect(() => {
+    if (status !== "loading" || armed) return;
+    let observer: IntersectionObserver | undefined;
+    let cancelWait = () => {};
+    const watch = () => {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer?.disconnect();
+          loadDoomModel().catch(() => stageStatus.set("error"));
+          setArmed(true);
+        },
+        { rootMargin: "100% 0px" },
+      );
+      for (const id of FIGURE_SECTIONS) {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      }
+    };
+    const stopWaiting = intro.whenDone(() => {
+      cancelWait = afterEntrance(watch);
+    });
+    return () => {
+      stopWaiting();
+      cancelWait();
+      observer?.disconnect();
+    };
+  }, [status, armed]);
 
   useGSAP(() => {
     const layer = layerRef.current;
@@ -94,12 +150,17 @@ export function DoomStage() {
     };
   });
 
-  const showScene = status === "loading" || status === "ready";
+  const showScene = armed && (status === "loading" || status === "ready");
+  // Download is 0–90%; the last 10% covers parsing, shader compilation and GPU upload.
+  const percent = status === "ready" ? 100 : download * 90;
 
   return (
     <div ref={layerRef} aria-hidden className="pointer-events-none fixed inset-0 z-[1]">
       {showScene ? <DoctorDoomScene /> : null}
-      {status === "pending" ? <SummoningLoader /> : null}
+      {/* Shown once the download starts; before that the hero simply shows its poster frame */}
+      {introDone && armed && (status === "loading" || status === "ready") ? (
+        <SummoningLoader progress={percent} done={status === "ready"} />
+      ) : null}
     </div>
   );
 }

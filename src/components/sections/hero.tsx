@@ -10,34 +10,30 @@ import { Particles } from "@/components/ui/particles";
 import { ScrollLink } from "@/components/ui/scroll-link";
 import { TitleText } from "@/components/ui/title-text";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
+import { useIntroDone } from "@/lib/intro";
 import { RELEASE_LABEL } from "@/lib/site";
 import { EASE } from "@/lib/utils";
 
 const TITLE = "AVENGERS".split("");
 
-/** Entrance starts as the CSS intro curtain lifts (~1.15s). */
+/**
+ * The startup loader assembles the title lockup, so the hero's own lockup is painted in place from
+ * the first frame (it is also the page's LCP element) and the lifting curtain reveals it. The copy
+ * below it rises in as the curtain clears. Transform and opacity only.
+ */
 const stack: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.16, delayChildren: 1.25 } },
+  show: { transition: { staggerChildren: 0.14, delayChildren: 0.45 } },
 };
 
 const rise: Variants = {
-  hidden: { opacity: 0, y: 30, filter: "blur(10px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 1.2, ease: EASE } },
-};
-
-const titleRow: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.07 } },
-};
-
-const letter: Variants = {
-  hidden: { opacity: 0, y: "55%", filter: "blur(16px)" },
-  show: { opacity: 1, y: "0%", filter: "blur(0px)", transition: { duration: 1.5, ease: EASE } },
+  hidden: { opacity: 0, y: 26 },
+  show: { opacity: 1, y: 0, transition: { duration: 1.1, ease: EASE } },
 };
 
 export function Hero() {
   const root = useRef<HTMLElement>(null);
+  const entered = useIntroDone();
 
   useGSAP(
     () => {
@@ -73,14 +69,16 @@ export function Hero() {
           <motion.div
             className="absolute inset-0"
             initial={{ scale: 1.2 }}
-            animate={{ scale: 1.03 }}
+            animate={entered ? { scale: 1.03 } : undefined}
             transition={{ duration: 10, ease: [0.22, 1, 0.36, 1] }}
           >
+            {/* The poster frame: painted at once (preloaded, high priority) and shown while the 3D model loads */}
             <Image
               src={doomRuins}
               alt="Doctor Doom, cloaked in green, stands in a storm of emerald light over a fallen hero amid a ruined city"
               fill
-              priority
+              preload
+              fetchPriority="high"
               placeholder="blur"
               sizes="100vw"
               className="object-cover object-[50%_28%]"
@@ -118,27 +116,21 @@ export function Hero() {
         <motion.div
           variants={stack}
           initial="hidden"
-          animate="show"
+          animate={entered ? "show" : "hidden"}
           className="relative flex w-full max-w-6xl flex-col items-center lg:max-w-[min(56vw,54rem)] lg:items-start"
         >
           {/* Title lockup after the film logo: steel AVENGERS over an emerald DOOMSDAY plate */}
           <h1 id="hero-title" className="font-display uppercase">
             <span className="sr-only">Avengers: Doomsday</span>
             <span aria-hidden className="inline-flex flex-col items-stretch">
-              <motion.span
-                variants={titleRow}
-                className="flex justify-center text-[clamp(3.5rem,21vw,9.5rem)] font-black leading-[0.9] lg:justify-start lg:text-[clamp(5.5rem,11.5vw,12rem)]"
-              >
+              <span className="flex justify-center text-[clamp(3.5rem,21vw,9.5rem)] font-black leading-[0.9] lg:justify-start lg:text-[clamp(5.5rem,11.5vw,12rem)]">
                 {TITLE.map((char, i) => (
-                  <motion.span key={i} variants={letter} className="inline-block">
+                  <span key={i} className="inline-block">
                     <TitleText glow>{char}</TitleText>
-                  </motion.span>
+                  </span>
                 ))}
-              </motion.span>
-              <motion.span
-                variants={rise}
-                className="ml-[11%] mt-[0.18em] flex flex-col items-stretch gap-[0.16em] text-[clamp(1.25rem,7.6vw,3.2rem)] leading-none lg:text-[clamp(1.9rem,3.9vw,4rem)]"
-              >
+              </span>
+              <span className="ml-[11%] mt-[0.18em] flex flex-col items-stretch gap-[0.16em] text-[clamp(1.25rem,7.6vw,3.2rem)] leading-none lg:text-[clamp(1.9rem,3.9vw,4rem)]">
                 <span className="title-bar" />
                 <span className="text-center tracking-[0.06em]">
                   <TitleText variant="plate" glow>
@@ -146,20 +138,20 @@ export function Hero() {
                   </TitleText>
                 </span>
                 <span className="title-bar" />
-              </motion.span>
+              </span>
             </span>
           </h1>
 
           <motion.p
             variants={rise}
-            className="mt-7 max-w-[26rem] text-balance text-lg leading-snug text-mist/85 sm:text-xl"
+            className="hero-rise mt-7 max-w-[26rem] text-balance text-lg leading-snug text-mist/85 sm:text-xl"
           >
             Victor von Doom intends to save the multiverse. On his terms.
           </motion.p>
 
           <motion.div
             variants={rise}
-            className="mt-9 flex flex-col items-center gap-5 sm:flex-row sm:gap-8"
+            className="hero-rise mt-9 flex flex-col items-center gap-5 sm:flex-row sm:gap-8"
           >
             <CinematicButton href="#reveal">See him up close</CinematicButton>
             <CinematicButton href="#doomsday" variant="link">
@@ -172,9 +164,9 @@ export function Hero() {
       {/* Scroll cue */}
       <motion.div
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2.7, duration: 1, ease: EASE }}
-        className="absolute inset-x-0 bottom-6 z-10 flex justify-center sm:bottom-8"
+        animate={entered ? { opacity: 1 } : undefined}
+        transition={{ delay: 1.7, duration: 1, ease: EASE }}
+        className="hero-rise absolute inset-x-0 bottom-6 z-10 flex justify-center sm:bottom-8"
       >
         <ScrollLink href="#reveal" className="block p-3">
           <span aria-hidden className="relative block h-12 w-px overflow-hidden bg-mist/15">
