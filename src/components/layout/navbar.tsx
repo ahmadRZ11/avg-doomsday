@@ -13,6 +13,7 @@ import { useSmoothScroll } from "@/components/providers/smooth-scroll";
 import Image from "next/image";
 import logo from "@/assets/images/logo-avengers-doomsday.webp";
 import { ScrollLink } from "@/components/ui/scroll-link";
+import { TitleText } from "@/components/ui/title-text";
 import { FINALE_LINK, NAV_ITEMS, RELEASE_LABEL } from "@/lib/site";
 import { cn, EASE } from "@/lib/utils";
 
@@ -132,25 +133,30 @@ export function Navbar() {
           </ul>
 
           <div className="flex items-center gap-3">
+            {/* Poster billing line: "In cinemas" over the date, cast in the title metal */}
             <ScrollLink
               href={`#${FINALE_LINK.id}`}
               aria-current={active === FINALE_LINK.id ? "location" : undefined}
-              className={cn(
-                "group hidden items-center gap-2.5 border px-4 py-2 text-sm font-semibold tabular-nums transition-colors duration-300 sm:inline-flex",
-                active === FINALE_LINK.id
-                  ? "border-jade bg-jade text-ink"
-                  : "border-jade/40 text-jade hover:bg-jade hover:text-ink",
-              )}
+              className="group relative hidden flex-col items-end py-1.5 sm:flex"
             >
+              <span
+                className={cn(
+                  "text-xs font-medium leading-none transition-colors duration-300",
+                  active === FINALE_LINK.id ? "text-jade-bright" : "text-gunmetal group-hover:text-jade-bright",
+                )}
+              >
+                In cinemas
+              </span>
+              <span className="mt-1.5 font-display text-[1.45rem] font-bold leading-none">
+                <TitleText compact>{RELEASE_LABEL}</TitleText>
+              </span>
               <span
                 aria-hidden
                 className={cn(
-                  "size-1.5 rounded-full animate-pulse-dot",
-                  active === FINALE_LINK.id ? "bg-ink" : "bg-jade group-hover:bg-ink",
+                  "absolute inset-x-0 -bottom-0.5 h-px origin-right bg-jade shadow-[0_0_12px_rgba(0,168,107,0.9)] transition-transform duration-500 ease-cinematic",
+                  active === FINALE_LINK.id ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100",
                 )}
               />
-              <span className="sr-only">In cinemas </span>
-              {RELEASE_LABEL}
             </ScrollLink>
 
             <button
