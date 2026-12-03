@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "better-ui": {
+      "commit": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
+      "computedHash": "e9e9bedb426428a6f9d86927b77f14b6acc3d348a7ec9552c071bc2bfb39ca65",
+      "skillPath": "skills/better-ui/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
